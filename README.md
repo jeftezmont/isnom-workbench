@@ -24,7 +24,8 @@ npm run build                                   # compila a com.jeftezmont.apple
 npx streamdeck link com.jeftezmont.apple-music.sdPlugin   # enlaza el plugin en la app de Stream Deck
 npx streamdeck restart com.jeftezmont.apple-music         # reinicia tras cada build
 npx streamdeck validate com.jeftezmont.apple-music.sdPlugin
-node scripts/icons.mjs                          # regenera los iconos (requiere rsvg-convert)
+node scripts/icons.mjs                          # regenera los iconos de las acciones
+node scripts/logo.mjs                           # regenera el icono del plugin y de la categoría desde assets/logo-white.png (requiere ffmpeg)
 ```
 
 Requisitos: Stream Deck 7.1+, macOS 13+, Node 20+. La primera vez macOS pide permiso de Automatización para controlar Música.

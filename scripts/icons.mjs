@@ -1,6 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
-import { glyphs, svg, RED } from "../src/glyphs.js";
+import { glyphs, svg } from "../src/glyphs.js";
 
 const dir = "com.jeftezmont.apple-music.sdPlugin/imgs";
 const actions = {
@@ -18,10 +17,4 @@ const actions = {
 };
 for (const [name, body] of Object.entries(actions)) writeFileSync(`${dir}/actions/${name}.svg`, svg(body));
 
-// Iconos del plugin y de la categoria (PNG, via rsvg-convert).
-const big = svg(glyphs.note(RED));
-writeFileSync(`${dir}/plugin-icon.svg`, big);
-for (const [file, size] of [["plugin-icon.png", 256], ["plugin-icon@2x.png", 512], ["category-icon.png", 28], ["category-icon@2x.png", 56]]) {
-	execFileSync("rsvg-convert", ["-w", String(size), "-h", String(size), `${dir}/plugin-icon.svg`, "-o", `${dir}/${file}`]);
-}
-execFileSync("cp", [`${dir}/plugin-icon.png`, `${dir}/category-icon-src.png`]);
+// Los iconos del plugin y de la categoria se generan con scripts/logo.mjs a partir de assets/logo-white.png.
