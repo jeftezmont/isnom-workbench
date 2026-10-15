@@ -55,10 +55,19 @@ const thumbs = new Map<string, string | null>();
 const pending = new Set<string>();
 let chain: Promise<void> = Promise.resolve();
 
-/** Expresion de AppleScript con la pista cuya caratula se quiere. */
-function artTarget(ref: string): string {
+/** Reintenta las carátulas que fallaron despues de este tiempo (ms). */
+const RETRY_MS = 60_000;
+const failedAt = new Map<string, number>();
+
+/**
+ * Referencias de AppleScript donde buscar la caratula, en orden de preferencia.
+ * Una playlist tiene su propia caratula; si no, se prueba con sus primeras pistas (la primera puede no tener).
+ */
+function artTargets(ref: string): string[] {
 	const [pid, idx] = ref.split(":");
-	return idx ? `track ${idx} of (first user playlist whose persistent ID is "${pid}")` : `track 1 of (first user playlist whose persistent ID is "${pid}")`;
+	const pl = `(first user playlist whose persistent ID is "${pid}")`;
+	if (idx) return [`track ${idx} of ${pl}`];
+	return [pl, `track 1 of ${pl}`, `track 2 of ${pl}`, `track 3 of ${pl}`];
 }
 
 abstract class ListDial extends SingletonAction {
@@ -192,7 +201,9 @@ abstract class ListDial extends SingletonAction {
 		const sel = this.selIndex(v);
 		for (const r of rows.slice(sel, sel + 3)) {
 			const ref = r.ref;
-			if (!ref || thumbs.has(ref) || pending.has(ref)) continue;
+			if (!ref) continue;
+			const retry = thumbs.get(ref) === null && Date.now() - (failedAt.get(ref) ?? 0) > RETRY_MS;
+			if ((thumbs.has(ref) && !retry) || pending.has(ref)) continue;
 			pending.add(ref);
 			chain = chain.then(async () => {
 				const visible = this.views.get(v.action.id) === v && this.rowsFor(v).slice(this.selIndex(v), this.selIndex(v) + 3).some((x) => x.ref === ref);
@@ -200,9 +211,15 @@ abstract class ListDial extends SingletonAction {
 					pending.delete(ref);
 					return;
 				}
-				const got = await readArtwork(artTarget(ref), 96);
+				let got: string | null = null;
+				for (const target of artTargets(ref)) {
+					got = await readArtwork(target, 96);
+					if (got) break;
+				}
 				streamDeck.logger.info(`miniatura ${ref}: ${got ? `${got.length} bytes` : "ninguna"}`);
 				thumbs.set(ref, got);
+				if (got) failedAt.delete(ref);
+				else failedAt.set(ref, Date.now());
 				pending.delete(ref);
 				if (this.views.get(v.action.id) === v) void this.show(v);
 			});
@@ -272,7 +289,7 @@ export class PlaylistsDial extends ListDial {
 		}
 		if (!v.open) return [];
 		const head: RowData = { title: v.open.title, sub: owner, ref: v.open.ref, thumb: thumbs.get(v.open.ref), play: true };
-		return [head, ...v.tracks.map((t) => ({ title: t.title, sub: t.subtitle, ref: t.ref, thumb: thumbs.get(t.ref) }))];
+		return [head, ...v.tracks.map((t) => ({ title: t.title, sub: t.subtitle, ref: t.ref, thumb: thumbs.get(t.ref) ?? (thumbs.has(t.ref) ? thumbs.get(v.open!.ref) : undefined) }))];
 	};
 
 	protected async activateItem(v: View): Promise<unknown> {
