@@ -1,0 +1,36 @@
+# iSNOM Workbench
+
+Plugin de Stream Deck (Stream Deck + / macOS) para controlar la app Música y mostrar relojes en los diales.
+Hecho con el SDK de Elgato (Node/TypeScript) y AppleScript. Sin dependencias nativas.
+
+## Acciones
+
+| Acción | Tipo | Qué hace |
+|---|---|---|
+| Reproducir / Pausar, Anterior, Siguiente | Tecla | Controles básicos |
+| Aleatorio, Me gusta | Tecla | Alternan el estado (se iluminan al estar activos) |
+| Ahora suena | Tecla | Carátula y título; pulsar reproduce/pausa |
+| Música (dial) | Dial | Reproductor: carátula, título, tiempos, aleatorio/repetir, barra. Girar = volumen |
+| Up Next (dial) | Dial | Lo que sigue en la playlist actual. Girar desplaza, pulsar reproduce |
+| Biblioteca (dial) | Dial | Playlists y sus pistas. Girar con el dial presionado: derecha entra, izquierda vuelve |
+| Reloj (dial) | Dial | Reloj de contorno verde neón sobre negro. Pulsar alterna 12/24 h |
+| Matrix (dial) | Dial | Reloj con lluvia de caracteres, pista actual y progreso. Girar = anterior/siguiente |
+
+## Desarrollo
+
+```bash
+npm install
+npm run build                                   # compila a com.jeftezmont.apple-music.sdPlugin/bin
+npx streamdeck link com.jeftezmont.apple-music.sdPlugin   # enlaza el plugin en la app de Stream Deck
+npx streamdeck restart com.jeftezmont.apple-music         # reinicia tras cada build
+npx streamdeck validate com.jeftezmont.apple-music.sdPlugin
+node scripts/icons.mjs                          # regenera los iconos (requiere rsvg-convert)
+```
+
+Requisitos: Stream Deck 7.1+, macOS 13+, Node 20+. La primera vez macOS pide permiso de Automatización para controlar Música.
+
+## Notas
+
+- Música no expone la cola real de reproducción por AppleScript, así que "Up Next" muestra las pistas siguientes de la playlist actual.
+- El identificador interno del plugin (`com.jeftezmont.apple-music`) se conserva para no perder los diales ya colocados.
+- Los relojes son diseños propios (cifras geométricas dibujadas en SVG); el estilo "Flux" fue solo una inspiración.

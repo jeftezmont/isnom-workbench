@@ -1,0 +1,5 @@
+node_modules
+*.log
+.DS_Store
+com.jeftezmont.apple-music.sdPlugin/bin/
+com.jeftezmont.apple-music.sdPlugin/logs/

@@ -1,0 +1,227 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.jeftezmont.apple-music",
+  "Name": "iSNOM Workbench",
+  "Version": "0.1.0.0",
+  "Author": "Jefté Montenegro",
+  "Description": "Mesa de trabajo de iSNOM: control de Apple Music (reproductor, biblioteca, Up Next) y relojes de dial (neón y Matrix).",
+  "Icon": "imgs/plugin-icon",
+  "Category": "iSNOM Workbench",
+  "CategoryIcon": "imgs/category-icon",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    }
+  ],
+  "Nodejs": {
+    "Version": "20",
+    "Debug": "enabled"
+  },
+  "Actions": [
+    {
+      "Name": "Reproducir / Pausar",
+      "UUID": "com.jeftezmont.apple-music.playpause",
+      "Icon": "imgs/actions/playpause",
+      "Tooltip": "Reproduce o pausa",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/playpause",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Anterior",
+      "UUID": "com.jeftezmont.apple-music.previous",
+      "Icon": "imgs/actions/previous",
+      "Tooltip": "Pista anterior",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/previous",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Siguiente",
+      "UUID": "com.jeftezmont.apple-music.next",
+      "Icon": "imgs/actions/next",
+      "Tooltip": "Pista siguiente",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/next",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Aleatorio",
+      "UUID": "com.jeftezmont.apple-music.shuffle",
+      "Icon": "imgs/actions/shuffle",
+      "Tooltip": "Activa o desactiva el modo aleatorio",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/shuffle",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Me gusta",
+      "UUID": "com.jeftezmont.apple-music.love",
+      "Icon": "imgs/actions/love",
+      "Tooltip": "Marca la pista como favorita",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/love",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Ahora suena",
+      "UUID": "com.jeftezmont.apple-music.nowplaying",
+      "Icon": "imgs/actions/nowplaying",
+      "Tooltip": "Carátula y título; pulsar reproduce/pausa",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/nowplaying",
+          "ShowTitle": true
+        }
+      ]
+    },
+    {
+      "Name": "Música (dial)",
+      "UUID": "com.jeftezmont.apple-music.dial",
+      "Icon": "imgs/actions/dial",
+      "Tooltip": "Volumen y reproducción / pausa",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/music.json",
+        "TriggerDescription": {
+          "Rotate": "Volumen",
+          "Push": "Reproducir / Pausar",
+          "Touch": "Reproducir / Pausar"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/actions/dial"
+        }
+      ]
+    },
+    {
+      "Name": "Up Next (dial)",
+      "UUID": "com.jeftezmont.apple-music.upnext",
+      "Icon": "imgs/actions/upnext",
+      "Tooltip": "Pistas que siguen en la lista actual",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/list.json",
+        "TriggerDescription": {
+          "Rotate": "Desplazar",
+          "Push": "Reproducir",
+          "Touch": "Reproducir"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/actions/upnext"
+        }
+      ]
+    },
+    {
+      "Name": "Biblioteca (dial)",
+      "UUID": "com.jeftezmont.apple-music.playlists",
+      "Icon": "imgs/actions/playlists",
+      "Tooltip": "Recorre playlists; girar con el dial presionado entra (derecha) o vuelve (izquierda)",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/list.json",
+        "TriggerDescription": {
+          "Rotate": "Desplazar",
+          "Push": "Reproducir",
+          "Touch": "Reproducir"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/actions/playlists"
+        }
+      ]
+    },
+    {
+      "Name": "Reloj (dial)",
+      "UUID": "com.jeftezmont.apple-music.clock",
+      "Icon": "imgs/actions/clock",
+      "Tooltip": "Reloj estilo Matrix: contorno verde neón sobre negro",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/clock.json",
+        "TriggerDescription": {
+          "Push": "12 / 24 h",
+          "Touch": "12 / 24 h"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/actions/clock"
+        }
+      ]
+    },
+    {
+      "Name": "Matrix (dial)",
+      "UUID": "com.jeftezmont.apple-music.matrix",
+      "Icon": "imgs/actions/matrix",
+      "Tooltip": "Reloj Matrix con lluvia, pista actual y controles anterior/siguiente",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/clock.json",
+        "TriggerDescription": {
+          "Rotate": "Anterior / Siguiente",
+          "Push": "Reproducir / Pausar",
+          "Touch": "Izq. anterior · Der. siguiente"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/actions/matrix"
+        }
+      ]
+    }
+  ]
+}
