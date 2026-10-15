@@ -22,6 +22,8 @@ export interface RowData {
 	thumb?: string | null;
 	/** Dibuja un boton play sobre la miniatura (fila "reproducir playlist"). */
 	play?: boolean;
+	/** Fila de lo que suena ahora: titulo en rojo y una bocina a la derecha. */
+	accent?: boolean;
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -54,11 +56,16 @@ function row(r: RowData, d: number, top: number): string {
 	const fs = 16.5 * s;
 	const fsub = 13 * s;
 	const x = 8 + t + 9;
-	const chars = Math.floor((194 - x) / (fs * 0.5));
+	const room = 194 - x - (r.accent ? 20 : 0);
+	const chars = Math.floor(room / (fs * 0.5));
 	const ty = yy + (r.sub ? t * 0.42 : t * 0.6);
-	out += `<text x="${f(x)}" y="${f(ty)}" fill="${gray(lerp(255, 160, near))}" font-size="${f(fs)}" font-weight="700" ${FONT}>${esc(cut(r.title, chars))}</text>`;
+	out += `<text x="${f(x)}" y="${f(ty)}" fill="${r.accent ? RED : gray(lerp(255, 160, near))}" font-size="${f(fs)}" font-weight="700" ${FONT}>${esc(cut(r.title, chars))}</text>`;
 	if (r.sub) {
-		out += `<text x="${f(x)}" y="${f(yy + t * 0.82)}" fill="${gray(lerp(160, 120, near))}" font-size="${f(fsub)}" ${FONT}>${esc(cut(r.sub, Math.floor((194 - x) / (fsub * 0.52))))}</text>`;
+		out += `<text x="${f(x)}" y="${f(yy + t * 0.82)}" fill="${gray(lerp(160, 120, near))}" font-size="${f(fsub)}" ${FONT}>${esc(cut(r.sub, Math.floor(room / (fsub * 0.52))))}</text>`;
+	}
+	if (r.accent) {
+		const k = (14 * s) / 24;
+		out += `<g transform="translate(${f(178)} ${f(yy + t / 2 - 7 * s)}) scale(${k.toFixed(3)})"><path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="${RED}"/><path d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="${RED}" stroke-width="2" stroke-linecap="round"/></g>`;
 	}
 	return `${out}</g>`;
 }
@@ -67,13 +74,13 @@ function row(r: RowData, d: number, top: number): string {
  * Lista como un tambor visto de frente: `pos` (fraccionario) es la fila que esta al frente, arriba.
  * Las demas giran hacia abajo sobre el cilindro (mas chicas y tenues). Con `pos` animado el giro es continuo.
  */
-export function frame(header: string, rows: RowData[], pos: number, empty = ""): string {
+export function frame(header: string, rows: RowData[], pos: number, empty = "", anchor = 0): string {
 	let body = "";
 	if (rows.length === 0) {
 		body += `<text x="100" y="62" text-anchor="middle" fill="#8e8e93" font-size="13" ${FONT}>${esc(empty)}</text>`;
 	}
 	// El encabezado se esconde al bajar en la lista y las filas ganan ese espacio.
-	const h = Math.max(0, Math.min(1, pos));
+	const h = Math.max(0, Math.min(1, pos - anchor));
 	const top = lerp(TOP_SHOWN, TOP_HIDDEN, h);
 	const lo = Math.max(0, Math.floor(pos) - 1);
 	const hi = Math.min(rows.length - 1, Math.floor(pos) + 3);

@@ -14,13 +14,16 @@ import {
 	ownerName,
 	playPlaylist,
 	playPlaylistTrack,
+	playPause,
 	playUpNext,
 	readArtwork,
+	skipBack,
+	skipForward,
 	readPlaylists,
 	readPlaylistTracks,
 	readUpNext,
 } from "./music.js";
-import { refresh, subscribe } from "./state.js";
+import { getState, refresh, subscribe } from "./state.js";
 
 const ID = "com.jeftezmont.apple-music";
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -68,6 +71,10 @@ abstract class ListDial extends SingletonAction {
 	protected abstract readonly emptyText: string;
 	/** Si es true, la lista se recarga cuando cambia la pista que suena. */
 	protected readonly followsPlayback: boolean = false;
+	/** Fila inicial al cargar la lista y fila desde la que se oculta el encabezado. */
+	protected initialSel(_items: ListItem[]): number {
+		return 0;
+	}
 
 	override onWillAppear(ev: WillAppearEvent): void {
 		if (!ev.action.isDial()) return;
@@ -144,7 +151,7 @@ abstract class ListDial extends SingletonAction {
 	protected async reload(v: View, resetSel: boolean): Promise<void> {
 		v.items = await this.load();
 		v.loadedAt = Date.now();
-		v.sel = resetSel ? 0 : Math.min(v.sel, Math.max(0, v.items.length - 1));
+		v.sel = resetSel ? this.initialSel(v.items) : Math.min(v.sel, Math.max(0, v.items.length - 1));
 		if (v.level === "lists" && !v.animating) v.pos = v.sel;
 		await this.show(v);
 	}
@@ -169,7 +176,7 @@ abstract class ListDial extends SingletonAction {
 				v.pos = done ? target : v.pos + diff * 0.36;
 				v.dirty = false;
 				await v.action
-					.setFeedback({ canvas: frame(this.headerFor(v), this.rowsFor(v), v.pos, this.emptyText) })
+					.setFeedback({ canvas: frame(this.headerFor(v), this.rowsFor(v), v.pos, this.emptyText, v.level === "lists" ? this.initialSel(v.items) : 0) })
 					.catch((e: unknown) => streamDeck.logger.warn(`setFeedback fallo: ${String(e).slice(0, 150)}`));
 				if (done && !v.dirty && Math.abs(this.selIndex(v) - v.pos) < 0.02) return;
 				await sleep(16);
@@ -210,12 +217,41 @@ export class UpNextDial extends ListDial {
 	override readonly manifestId = `${ID}.upnext`;
 	protected readonly emptyText = "Nada en Up Next";
 	protected override readonly followsPlayback = true;
-	/** Lo que sigue en la playlist actual (Musica no expone la cola real). */
-	protected load = (): Promise<ListItem[]> => readUpNext();
+	/**
+	 * Primera fila: lo que suena ahora (pulsar = reproducir/pausa). Despues, lo que sigue en la playlist actual.
+	 * Sin playlist o al final de la lista se muestra un aviso corto en lugar de dejar la lista vacia.
+	 */
+	protected load = async (): Promise<ListItem[]> => {
+		const n = getState();
+		if (n.state === "off" || n.state === "stopped") return [{ ref: "idle", title: "Nada sonando", subtitle: "" }];
+		const now: ListItem = { ref: "now", title: n.title, subtitle: n.artist };
+		if (n.shuffle) return [now, { ref: "none", title: "Aleatorio activo", subtitle: "" }];
+		const ctx = await readUpNext();
+		if (ctx === null) return [now, { ref: "none", title: "Sin playlist", subtitle: "" }];
+		const tail = ctx.next.length > 0 ? ctx.next : [{ ref: "none", title: "Fin de la lista", subtitle: "" }];
+		return [...ctx.prev, now, ...tail];
+	};
+	/** Al cargar, la seleccion queda en lo que suena; girar hacia atras recorre las pistas anteriores. */
+	protected override initialSel(items: ListItem[]): number {
+		return Math.max(0, items.findIndex((i) => i.ref === "now"));
+	}
 	protected headerFor = (): string => "Up Next";
 	protected selIndex = (v: View): number => v.sel;
-	protected rowsFor = (v: View): RowData[] => v.items.map((i) => ({ title: i.title, sub: i.subtitle, ref: i.ref, thumb: thumbs.get(i.ref) }));
-	protected activateItem = (v: View): Promise<unknown> => (v.items[v.sel] ? playUpNext(v.items[v.sel].ref) : Promise.resolve());
+	protected rowsFor = (v: View): RowData[] =>
+		v.items.map((i) => {
+			if (i.ref === "now") return { title: i.title, sub: i.subtitle, thumb: getState().art, accent: true };
+			if (i.ref === "none" || i.ref === "idle") return { title: i.title };
+			if (i.sameArt) return { title: i.title, sub: i.subtitle, thumb: getState().art };
+			return { title: i.title, sub: i.subtitle, ref: i.ref, thumb: thumbs.get(i.ref) };
+		});
+	protected activateItem = (v: View): Promise<unknown> => {
+		const item = v.items[v.sel];
+		const ref = item?.ref;
+		if (!item || !ref || ref === "none" || ref === "idle") return Promise.resolve();
+		if (ref === "now") return playPause();
+		if (item.back) return skipBack(item.back);
+		return item.skip ? skipForward(item.skip) : playUpNext(ref);
+	};
 }
 
 /** Playlists: lista de playlists -> dentro, fila con caratula y play, y sus pistas. */

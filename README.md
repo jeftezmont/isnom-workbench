@@ -11,7 +11,7 @@ Hecho con el SDK de Elgato (Node/TypeScript) y AppleScript. Sin dependencias nat
 | Aleatorio, Me gusta | Tecla | Alternan el estado (se iluminan al estar activos) |
 | Ahora suena | Tecla | Carátula y título; pulsar reproduce/pausa |
 | Música (dial) | Dial | Reproductor: carátula, título, tiempos, aleatorio/repetir, barra. Girar = volumen |
-| Up Next (dial) | Dial | Lo que sigue en la playlist actual. Girar desplaza, pulsar reproduce |
+| Up Next (dial) | Dial | Lo que suena (en rojo), las pistas anteriores (girar a la izquierda) y las siguientes de la playlist o del álbum en reproducción. Pulsar reproduce la elegida |
 | Biblioteca (dial) | Dial | Playlists y sus pistas. Girar con el dial presionado: derecha entra, izquierda vuelve |
 | Reloj (dial) | Dial | Reloj de contorno verde neón sobre negro. Pulsar alterna 12/24 h |
 | Matrix (dial) | Dial | Reloj con lluvia de caracteres, pista actual y progreso. Girar = anterior/siguiente |
@@ -31,6 +31,7 @@ Requisitos: Stream Deck 7.1+, macOS 13+, Node 20+. La primera vez macOS pide per
 
 ## Notas
 
-- Música no expone la cola real de reproducción por AppleScript, así que "Up Next" muestra las pistas siguientes de la playlist actual.
+- Música no expone la cola real de reproducción por AppleScript, así que "Up Next" se infiere del contexto: en una playlist, las pistas vecinas; si Música reporta la "Biblioteca" (al reproducir un álbum), las pistas del mismo álbum ordenadas por disco y número. Con el aleatorio activo no se puede saber el orden y se muestra un aviso.
+- En modo álbum, reproducir una pista avanza o retrocede con "siguiente"/"anterior" las veces necesarias para respetar la cola real; las pistas intermedias empiezan un instante.
 - El identificador interno del plugin (`com.jeftezmont.apple-music`) se conserva para no perder los diales ya colocados.
 - Los relojes son diseños propios (cifras geométricas dibujadas en SVG); el estilo "Flux" fue solo una inspiración.

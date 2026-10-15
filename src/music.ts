@@ -199,39 +199,102 @@ export interface ListItem {
 	ref: string;
 	title: string;
 	subtitle: string;
+	/** Modo album: veces que hay que avanzar para llegar a esta pista (respeta la cola del album). */
+	skip?: number;
+	/** Modo album: veces que hay que retroceder para llegar a esta pista anterior. */
+	back?: number;
+	/** Modo album: todas las filas comparten la caratula de la pista que suena. */
+	sameArt?: boolean;
 }
 
 const RS = "\u001e";
 const HEX = /^[0-9A-Fa-f]+$/;
 
-/** Pistas que siguen en la lista actual (no existe API para la cola "A continuacion"). */
-export async function readUpNext(max = 20): Promise<ListItem[]> {
+/** Pistas anteriores (de mas antigua a mas reciente) y siguientes, segun el contexto de reproduccion. */
+export interface UpNext {
+	prev: ListItem[];
+	next: ListItem[];
+}
+
+const PREV_MAX = 10;
+
+/**
+ * Pistas anteriores y siguientes. Musica no expone la cola real, asi que se infiere del contexto:
+ * - Playlist normal: las pistas vecinas en esa playlist.
+ * - Contexto "Biblioteca" (lo que reporta Musica al reproducir un album desde la Biblioteca): las pistas
+ *   del mismo album, ordenadas por disco y numero de pista.
+ * null = no hay contexto de reproduccion.
+ */
+export async function readUpNext(max = 20): Promise<UpNext | null> {
 	try {
 		const out = await osa(`
 tell application "Music"
 	if player state is stopped then return ""
+	set ct to current track
 	set pl to current playlist
-	set i to index of current track
 	set us to (ASCII character 31)
 	set rs to (ASCII character 30)
-	set out to persistent ID of pl
+	if (class of pl) is library playlist then
+		set alb to album of ct
+		set aa to album artist of ct
+		set tr to (every track of pl whose album is alb and album artist is aa)
+		set out to "A" & us & (disc number of ct) & us & (track number of ct)
+		repeat with t in tr
+			set out to out & rs & (disc number of t) & us & (track number of t) & us & (name of t) & us & (artist of t)
+		end repeat
+		return out
+	end if
+	set i to index of ct
+	set out to "P" & us & (persistent ID of pl)
+	repeat with k from 1 to ${PREV_MAX}
+		if i - k >= 1 then
+			try
+				set t to track (i - k) of pl
+				set out to out & rs & "B" & us & ((i - k) as text) & us & (name of t) & us & (artist of t)
+			end try
+		end if
+	end repeat
 	repeat with k from 1 to ${max}
 		try
 			set t to track (i + k) of pl
-			set out to out & rs & ((i + k) as text) & us & (name of t) & us & (artist of t)
+			set out to out & rs & "N" & us & ((i + k) as text) & us & (name of t) & us & (artist of t)
 		on error
 			exit repeat
 		end try
 	end repeat
 	return out
 end tell`);
-		const [pid, ...rows] = out.split(RS);
-		return rows.map((r) => {
-			const [idx, title, artist] = r.split(SEP);
-			return { ref: `${pid}:${idx}`, title, subtitle: artist ?? "" };
-		});
+		if (!out) return null;
+		const [head, ...rows] = out.split(RS);
+		const [mode, a, b] = head.split(SEP);
+		if (mode === "A") {
+			const disc = Number(a);
+			const num = Number(b);
+			const tracks = rows
+				.map((r) => {
+					const [d, n, title, artist] = r.split(SEP);
+					return { d: Number(d), n: Number(n), title, artist: artist ?? "" };
+				})
+				.sort((x, y) => x.d - y.d || x.n - y.n);
+			const at = tracks.findIndex((t) => t.d === disc && t.n === num);
+			if (at < 0) return null;
+			const before = tracks.slice(Math.max(0, at - PREV_MAX), at);
+			return {
+				prev: before.map((t, i) => ({ ref: `a|${t.d}-${t.n}`, title: t.title, subtitle: t.artist, back: before.length - i, sameArt: true })),
+				next: tracks.slice(at + 1, at + 1 + max).map((t, i) => ({ ref: `a|${t.d}-${t.n}`, title: t.title, subtitle: t.artist, skip: i + 1, sameArt: true })),
+			};
+		}
+		const prev: ListItem[] = [];
+		const next: ListItem[] = [];
+		for (const r of rows) {
+			const [side, idx, title, artist] = r.split(SEP);
+			const item = { ref: `${a}:${idx}`, title, subtitle: artist ?? "" };
+			(side === "B" ? prev : next).push(item);
+		}
+		// Las anteriores llegan de la mas cercana a la mas lejana; en la lista van de la mas antigua a la reciente.
+		return { prev: prev.reverse(), next };
 	} catch {
-		return [];
+		return null;
 	}
 }
 
@@ -346,4 +409,24 @@ export async function ownerName(): Promise<string> {
 	} catch {
 		return "";
 	}
+}
+
+/** Retrocede `n` pistas (previous track siempre va a la pista anterior, no reinicia la actual). */
+export function skipBack(n: number): Promise<string> {
+	const count = Math.max(1, Math.min(50, Math.floor(n)));
+	return osa(`tell application "Music"
+	repeat ${count} times
+		previous track
+	end repeat
+end tell`);
+}
+
+/** Avanza `n` pistas para llegar a la elegida (respeta la cola real del album en reproduccion). */
+export function skipForward(n: number): Promise<string> {
+	const count = Math.max(1, Math.min(50, Math.floor(n)));
+	return osa(`tell application "Music"
+	repeat ${count} times
+		next track
+	end repeat
+end tell`);
 }
