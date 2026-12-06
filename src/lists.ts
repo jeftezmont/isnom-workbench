@@ -21,6 +21,7 @@ import {
 	skipForward,
 	readPlaylists,
 	readPlaylistTracks,
+	readRealQueue,
 	readUpNext,
 } from "./music.js";
 import { getState, refresh, subscribe } from "./state.js";
@@ -93,7 +94,7 @@ abstract class ListDial extends SingletonAction {
 		if (this.followsPlayback) {
 			let last = "";
 			v.unsub = subscribe((n) => {
-				const key = `${n.state}:${n.id}`;
+				const key = `${n.state}:${n.id}:${n.shuffle}`;
 				if (key === last) return;
 				last = key;
 				void this.reload(v, true);
@@ -234,14 +235,30 @@ export class UpNextDial extends ListDial {
 	override readonly manifestId = `${ID}.upnext`;
 	protected readonly emptyText = "Nada en Up Next";
 	protected override readonly followsPlayback = true;
+	/** Para registrar en el log solo los cambios entre cola real y modo inferido. */
+	private lastSource = "";
+
 	/**
-	 * Primera fila: lo que suena ahora (pulsar = reproducir/pausa). Despues, lo que sigue en la playlist actual.
+	 * Primera fila: lo que suena ahora (pulsar = reproducir/pausa). Despues, lo que sigue:
+	 * - Si MediaRemote da la cola real, esa (tambien con aleatorio). Las anteriores siguen saliendo de la playlist.
+	 * - Si no, se infiere de la playlist o del album actual por AppleScript.
 	 * Sin playlist o al final de la lista se muestra un aviso corto en lugar de dejar la lista vacia.
 	 */
 	protected load = async (): Promise<ListItem[]> => {
 		const n = getState();
 		if (n.state === "off" || n.state === "stopped") return [{ ref: "idle", title: "Nada sonando", subtitle: "" }];
 		const now: ListItem = { ref: "now", title: n.title, subtitle: n.artist };
+		const real = await readRealQueue();
+		// Musica a veces publica solo la pista actual; y al cambiar de pista la cola puede venir atrasada.
+		const usable = real !== null && real.length > 1 && real[0].title === n.title;
+		const source = usable ? `real (${real.length - 1} siguientes)` : real === null ? "inferida (sin MediaRemote)" : `inferida (MediaRemote dio ${real.length})`;
+		if (source !== this.lastSource) streamDeck.logger.info(`Up Next: cola ${source}`);
+		this.lastSource = source;
+		if (usable) {
+			const prev = n.shuffle ? [] : ((await readUpNext())?.prev ?? []);
+			const next = real.slice(1).map((q, i): ListItem => ({ ref: `q|${i + 1}`, title: q.title, subtitle: q.artist, skip: i + 1, art: q.art }));
+			return [...prev, now, ...next];
+		}
 		if (n.shuffle) return [now, { ref: "none", title: "Aleatorio activo", subtitle: "" }];
 		const ctx = await readUpNext();
 		if (ctx === null) return [now, { ref: "none", title: "Sin playlist", subtitle: "" }];
@@ -259,6 +276,7 @@ export class UpNextDial extends ListDial {
 			if (i.ref === "now") return { title: i.title, sub: i.subtitle, thumb: getState().art, accent: true };
 			if (i.ref === "none" || i.ref === "idle") return { title: i.title };
 			if (i.sameArt) return { title: i.title, sub: i.subtitle, thumb: getState().art };
+			if (i.art !== undefined) return { title: i.title, sub: i.subtitle, thumb: i.art };
 			return { title: i.title, sub: i.subtitle, ref: i.ref, thumb: thumbs.get(i.ref) };
 		});
 	protected activateItem = (v: View): Promise<unknown> => {

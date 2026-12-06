@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -205,6 +206,8 @@ export interface ListItem {
 	back?: number;
 	/** Modo album: todas las filas comparten la caratula de la pista que suena. */
 	sameArt?: boolean;
+	/** Caratula ya cargada (cola real de MediaRemote); si existe, no se busca por AppleScript. */
+	art?: string | null;
 }
 
 const RS = "\u001e";
@@ -294,6 +297,56 @@ end tell`);
 		// Las anteriores llegan de la mas cercana a la mas lejana; en la lista van de la mas antigua a la reciente.
 		return { prev: prev.reverse(), next };
 	} catch {
+		return null;
+	}
+}
+
+export interface QueueItem {
+	title: string;
+	artist: string;
+	album: string;
+	/** Caratula como data URI, o null. */
+	art: string | null;
+}
+
+/** Libreria nativa (native/mrqueue.m) junto a plugin.js en bin/. */
+const MRQ_LIB = fileURLToPath(new URL("libmrqueue.dylib", import.meta.url));
+/** perl tiene permiso para usar MediaRemote: carga la libreria y llama a su funcion run(). */
+const MRQ_PERL =
+	'use DynaLoader; my $h = DynaLoader::dl_load_file($ARGV[0]) or die DynaLoader::dl_error(); DynaLoader::dl_install_xsub("main::run", DynaLoader::dl_find_symbol($h, "run")); run();';
+
+function artUri(b64: unknown): string | null {
+	if (typeof b64 !== "string" || !b64) return null;
+	if (b64.startsWith("/9j/")) return `data:image/jpeg;base64,${b64}`;
+	if (b64.startsWith("iVBOR")) return `data:image/png;base64,${b64}`;
+	return null;
+}
+
+/**
+ * Cola real de reproduccion ("A continuacion") segun MediaRemote, la API privada que usa el Centro de control.
+ * El elemento 0 es lo que suena. Respeta el aleatorio y lo agregado con "Reproducir despues".
+ * null = no disponible (libreria sin compilar, macOS la bloqueo, Musica no contesto...).
+ */
+export async function readRealQueue(count = 25, artSize = 96): Promise<QueueItem[] | null> {
+	try {
+		const { stdout } = await run("/usr/bin/perl", ["-e", MRQ_PERL, MRQ_LIB], {
+			timeout: 6000,
+			maxBuffer: 8 * 1024 * 1024,
+			env: { ...process.env, MRQ_COUNT: String(count), MRQ_ART: String(artSize) },
+		});
+		const d = JSON.parse(stdout) as { items?: Record<string, unknown>[]; error?: string };
+		if (!Array.isArray(d.items)) {
+			streamDeck.logger.warn(`cola real no disponible: ${d.error ?? "sin datos"}`);
+			return null;
+		}
+		return d.items.map((i) => ({
+			title: String(i.title ?? ""),
+			artist: String(i.artist ?? ""),
+			album: String(i.album ?? ""),
+			art: artUri(i.art),
+		}));
+	} catch (e) {
+		streamDeck.logger.warn(`cola real fallo: ${String(e).slice(0, 200)}`);
 		return null;
 	}
 }
