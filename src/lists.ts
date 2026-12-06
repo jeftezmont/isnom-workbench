@@ -15,6 +15,7 @@ import {
 	playPlaylist,
 	playPlaylistTrack,
 	playPause,
+	playQueueItem,
 	playUpNext,
 	readArtwork,
 	skipBack,
@@ -267,7 +268,7 @@ export class UpNextDial extends ListDial {
 		this.lastSource = source;
 		if (usable) {
 			const prev = n.shuffle ? [] : ((await readUpNext())?.prev ?? []);
-			const next = real.slice(1).map((q, i): ListItem => ({ ref: `q|${i + 1}`, title: q.title, subtitle: q.artist, skip: i + 1, art: q.art }));
+			const next = real.slice(1).map((q, i): ListItem => ({ ref: `q|${q.id}`, title: q.title, subtitle: q.artist, skip: i + 1, art: q.art }));
 			return [...prev, now, ...next];
 		}
 		if (n.shuffle) return [now, { ref: "none", title: "Aleatorio activo", subtitle: "" }];
@@ -296,8 +297,16 @@ export class UpNextDial extends ListDial {
 		if (!item || !ref || ref === "none" || ref === "idle") return Promise.resolve();
 		if (ref === "now") return playPause();
 		if (item.back) return skipBack(item.back);
+		if (ref.startsWith("q|")) return this.playFromQueue(ref.slice(2), item.skip ?? 1);
 		return item.skip ? skipForward(item.skip) : playUpNext(ref);
 	};
+
+	/** Cola real: se pide a MediaRemote que salte a esa pista; si no lo acepta, se avanza con "siguiente". */
+	private async playFromQueue(id: string, skip: number): Promise<unknown> {
+		if (await playQueueItem(id)) return;
+		streamDeck.logger.warn("MediaRemote no reprodujo la pista elegida; se avanza con siguiente");
+		return skipForward(skip);
+	}
 }
 
 /** Playlists: lista de playlists -> dentro, fila con caratula y play, y sus pistas. */

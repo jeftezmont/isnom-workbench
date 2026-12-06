@@ -7,10 +7,14 @@
 //   {"error":"..."}
 //
 // Variables de entorno: MRQ_COUNT (pistas a pedir, por defecto 25), MRQ_ART (lado en px de la caratula; 0 = sin caratulas).
+// Con MRQ_PLAY=<id de la cola> no lee nada: reproduce ese elemento de la cola e imprime {"ok":true|false}.
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
 #import <unistd.h>
+
+typedef Boolean (*SendCommandFn)(int command, CFDictionaryRef options);
+static const int kCommandPlayItemInPlaybackQueue = 131;
 
 typedef void (*RequestQueueFn)(id request, id client, id origin, dispatch_queue_t queue, void (^completion)(id playbackQueue, NSError *error));
 
@@ -40,6 +44,18 @@ static int envInt(const char *name, int fallback) {
 void run(void) {
 	@autoreleasepool {
 		void *mr = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
+		const char *play = getenv("MRQ_PLAY");
+		if (play && *play) {
+			SendCommandFn send = mr ? (SendCommandFn)dlsym(mr, "MRMediaRemoteSendCommand") : NULL;
+			CFStringRef *itemKey = mr ? (CFStringRef *)dlsym(mr, "kMRMediaRemoteOptionContentItemID") : NULL;
+			if (!send || !itemKey) emit(@{@"error" : @"api"});
+			NSDictionary *options = @{(__bridge NSString *)*itemKey : @(play)};
+			Boolean ok = send(kCommandPlayItemInPlaybackQueue, (__bridge CFDictionaryRef)options);
+			// El envio es asincrono: si el proceso sale enseguida, el comando no llega a Musica.
+			[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+			emit(@{@"ok" : @(ok)});
+		}
+
 		RequestQueueFn requestQueue = mr ? (RequestQueueFn)dlsym(mr, "MRMediaRemoteRequestNowPlayingPlaybackQueue") : NULL;
 		Class requestClass = objc_getClass("MRPlaybackQueueRequest");
 		SEL initRange = @selector(initWithRange:);

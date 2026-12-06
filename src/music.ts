@@ -302,6 +302,8 @@ end tell`);
 }
 
 export interface QueueItem {
+	/** Identificador del elemento en la cola de MediaRemote (para reproducirlo). */
+	id: string;
 	title: string;
 	artist: string;
 	album: string;
@@ -340,6 +342,7 @@ export async function readRealQueue(count = 25, artSize = 96): Promise<QueueItem
 			return null;
 		}
 		return d.items.map((i) => ({
+			id: String(i.id ?? ""),
 			title: String(i.title ?? ""),
 			artist: String(i.artist ?? ""),
 			album: String(i.album ?? ""),
@@ -348,6 +351,18 @@ export async function readRealQueue(count = 25, artSize = 96): Promise<QueueItem
 	} catch (e) {
 		streamDeck.logger.warn(`cola real fallo: ${String(e).slice(0, 200)}`);
 		return null;
+	}
+}
+
+/** Reproduce un elemento de la cola real por su identificador. false = MediaRemote no lo acepto. */
+export async function playQueueItem(id: string): Promise<boolean> {
+	if (!id) return false;
+	try {
+		const { stdout } = await run("/usr/bin/perl", ["-e", MRQ_PERL, MRQ_LIB], { timeout: 6000, env: { ...process.env, MRQ_PLAY: id } });
+		return (JSON.parse(stdout) as { ok?: boolean | number }).ok ? true : false;
+	} catch (e) {
+		streamDeck.logger.warn(`reproducir de la cola fallo: ${String(e).slice(0, 200)}`);
+		return false;
 	}
 }
 
