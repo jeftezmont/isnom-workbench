@@ -1,4 +1,4 @@
-# iSNOM Workbench
+# ISNOM Workbench
 
 Plugin de Stream Deck (Stream Deck + / macOS) para controlar la app Música y mostrar relojes en los diales.
 Hecho con el SDK de Elgato (Node/TypeScript), AppleScript y una pequeña librería en Objective-C para leer la cola de Música. Sin dependencias nativas de npm.
