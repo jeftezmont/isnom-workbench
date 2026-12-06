@@ -56,6 +56,9 @@ const thumbs = new Map<string, string | null>();
 const pending = new Set<string>();
 let chain: Promise<void> = Promise.resolve();
 
+/** Recargas extra de Up Next tras cada cambio de pista (ms), para recoger la cola cuando Musica la completa. */
+const FOLLOW_UP_MS = [3_000, 10_000, 30_000];
+
 /** Reintenta las carátulas que fallaron despues de este tiempo (ms). */
 const RETRY_MS = 60_000;
 const failedAt = new Map<string, number>();
@@ -93,12 +96,20 @@ abstract class ListDial extends SingletonAction {
 		void this.show(v);
 		if (this.followsPlayback) {
 			let last = "";
-			v.unsub = subscribe((n) => {
+			let timers: NodeJS.Timeout[] = [];
+			const unsub = subscribe((n) => {
 				const key = `${n.state}:${n.id}:${n.shuffle}`;
 				if (key === last) return;
 				last = key;
 				void this.reload(v, true);
+				// Musica completa la cola (p. ej. la reproduccion automatica) unos segundos despues del cambio.
+				for (const t of timers) clearTimeout(t);
+				timers = FOLLOW_UP_MS.map((ms) => setTimeout(() => void this.reload(v, false), ms));
 			});
+			v.unsub = () => {
+				unsub();
+				for (const t of timers) clearTimeout(t);
+			};
 		} else {
 			void this.reload(v, false);
 		}
@@ -119,7 +130,7 @@ abstract class ListDial extends SingletonAction {
 			void (ticks > 0 ? this.enter(v) : this.back(v));
 			return;
 		}
-		if (v.level === "lists" && !this.followsPlayback && Date.now() - v.loadedAt > 30_000) void this.reload(v, false);
+		if (v.level === "lists" && Date.now() - v.loadedAt > (this.followsPlayback ? 10_000 : 30_000)) void this.reload(v, false);
 		const before = this.selIndex(v);
 		const max = this.rowsFor(v).length - 1;
 		if (max < 0) return;
